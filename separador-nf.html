@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Separador de Notas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de expedição — direta, sem enfeite, fala de nota e página
+   IDEA: a pilha de DANFEs sendo cortada na guilhotina, nota por nota
+   PICTURE: a área de soltar o PDF e, depois, a lista de notas geradas, grande
+   COLOUR and TYPE: branco/preto com vermelhão #ff4a1c; noite sobre #120d0b; Sofia Sans Condensed + Instrument Sans
+   LAYOUT: título curto, zona de soltar larga, opções em linha, tabela de resultado abaixo */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111,#f3eeea);--mute:light-dark(#5d5753,#b3aaa4);--line:light-dark(#e4dfdb,#2c2420);--card:light-dark(#f7f4f2,#1b1411);--acc:#ff4a1c;--acc2:light-dark(#d93a10,#ff6a42);--ok:light-dark(#1d7a3a,#5fcf86);--warn:light-dark(#a35a00,#f0b45a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(34px,5vw,52px)/1.05 "Sofia Sans Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 24px;max-width:70ch}
+#drop{position:relative;border:2px dashed var(--line);border-radius:14px;background:var(--card);min-height:220px;display:grid;place-items:center;text-align:center;padding:28px;cursor:pointer;transition:border-color .15s,background .15s;overflow:hidden}
+#drop.on{border-color:var(--acc);background:light-dark(#fff1ec,#26150f)}
+#drop:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.stack3{position:relative;width:120px;height:92px;margin:0 auto 14px}
+.stack3 i{position:absolute;inset:0;border-radius:6px;background:var(--bg);border:1.5px solid var(--ink)}
+.stack3 i:nth-child(1){transform:translate(-14px,10px) rotate(-6deg)}.stack3 i:nth-child(2){transform:translate(14px,6px) rotate(5deg)}
+.stack3 i:nth-child(3){background:var(--acc);border-color:var(--acc)}
+.stack3 i:nth-child(3)::after{content:"";position:absolute;left:14px;right:14px;top:18px;height:40px;background:repeating-linear-gradient(#fff 0 3px,transparent 3px 11px);opacity:.85}
+.big{font:700 26px/1.1 "Sofia Sans Condensed",sans-serif;margin:0}
+.small{color:var(--mute);font-size:14px;margin:6px 0 0}
+#file{position:absolute;inset:0;opacity:0;cursor:pointer}
+.opts{display:flex;flex-wrap:wrap;gap:14px 22px;margin:20px 0 0;align-items:end}
+.opts label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input[type=text],input[type=number],select{font:16px "Instrument Sans",sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#pat{width:220px}#every{width:90px}
+.hint{font-size:13px;color:var(--mute);flex-basis:100%;margin-top:-6px}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:28px 0 12px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 28px}
+.kpi b{display:block;font:800 34px/1 "Sofia Sans Condensed",sans-serif}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.acc b{color:var(--acc2)}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+#prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:16px;display:none}
+#prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+#msg{font-size:14px;color:var(--mute);margin-top:8px;min-height:1.4em}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);border-bottom:1.5px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:middle}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{width:100%;min-height:38px;padding:6px 9px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.tag.w{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.dl{min-height:38px;padding:0 12px;font-size:14px}
+.empty{color:var(--mute);padding:26px 0;text-align:center;border-top:1px solid var(--line)}
+details{margin-top:36px;color:var(--mute);font-size:14px;max-width:80ch}
+summary{cursor:pointer;color:var(--ink);font-weight:600}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}#pat{width:100%}.opts label{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main class="band">
+  <h1>Separador de notas fiscais</h1>
+  <p class="sub">Solte o PDF com várias DANFEs. Cada nota vira um PDF próprio, nomeado pelo número da NF. Tudo roda no seu navegador; o arquivo não sai da sua máquina.</p>
+
+  <div id="drop" tabindex="0" role="button" aria-label="Escolher PDF">
+    <div>
+      <div class="stack3" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="big">Arraste o PDF aqui ou clique para escolher</p>
+      <p class="small">Aceita vários PDFs de uma vez</p>
+    </div>
+    <input id="file" type="file" accept="application/pdf,.pdf" multiple>
+  </div>
+
+  <div class="opts">
+    <label>Como separar
+      <select id="mode">
+        <option value="auto">Automático (pela chave de acesso)</option>
+        <option value="fixo">A cada N páginas</option>
+      </select>
+    </label>
+    <label id="everyL" hidden>Páginas por nota
+      <input id="every" type="number" min="1" value="1">
+    </label>
+    <label>Nome do arquivo
+      <input id="pat" type="text" value="NF_{numero}" spellcheck="false">
+    </label>
+    <label style="display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink)"><input id="ocr" type="checkbox" checked style="width:20px;height:20px"> Ler PDF escaneado (OCR)</label>
+    <label style="display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink)"><input id="girar" type="checkbox" checked style="width:20px;height:20px"> Desvirar páginas escaneadas</label>
+    <p class="hint">Campos do nome: {numero} 1524 · {numero9} 000001524 · {serie} · {cnpj} do emitente · {seq} ordem no PDF</p>
+  </div>
+
+  <div id="prog"><i></i></div>
+  <div id="msg"></div>
+
+  <div class="bar">
+    <div class="kpis">
+      <div class="kpi acc"><b id="kN">0</b><span>notas encontradas</span></div>
+      <div class="kpi"><b id="kP">0</b><span>páginas lidas</span></div>
+      <div class="kpi"><b id="kW">0</b><span>para conferir</span></div>
+    </div>
+    <div class="acts">
+      <button id="clear" disabled>Limpar</button>
+      <button id="zip" class="pri" disabled>Baixar todas (.zip)</button>
+    </div>
+  </div>
+
+  <div class="scroll">
+    <table class="stack" id="tb">
+      <thead><tr><th>#</th><th>NF</th><th>Série</th><th>Páginas</th><th>Situação</th><th>Nome do arquivo</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="empty" id="empty">Nenhum PDF carregado ainda.</div>
+
+  <details>
+    <summary>Como a nota é identificada</summary>
+    <p>Em cada página a ferramenta procura a chave de acesso de 44 dígitos e confere o dígito verificador. O número da NF sai da própria chave (posições 26 a 34), assim como a série e o CNPJ do emitente. Se a chave não for lida, ela tenta o campo "Nº 000.000.000" do DANFE.</p>
+    <p>Páginas seguidas com a mesma chave (folha 1/2, 2/2) ficam no mesmo arquivo. Uma página sem chave logo depois de uma nota (boleto, continuação) é anexada a essa nota e marcada como "conferir". Se a mesma nota aparecer duas vezes no PDF, as páginas são juntadas.</p>
+    <p>PDF escaneado (imagem, sem texto): a ferramenta faz OCR do cabeçalho do DANFE. Quando consegue ler a chave e o dígito verificador bate, o número está confirmado. Quando lê só o "N. 000000000", a nota fica marcada para conferir, porque o OCR pode trocar um dígito. Se a página foi escaneada de ponta-cabeça ou de lado, ela gira a imagem até conseguir ler e grava o PDF da nota já na posição certa. Página muito apagada pode não ser lida; aí use "A cada N páginas" e ajuste o nome na tabela.</p>
+  </details>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+/*CORE-START*/
+function dvChave(k43){let s=0,w=2;for(let i=k43.length-1;i>=0;i--){s+=(+k43[i])*w;w=w===9?2:w+1}const r=s%11;return r<2?0:11-r}
+function acharChave(txt){
+  const re=/\d{4}(?:[\s.\-]{0,2}\d{4}){10}/g;let m;
+  while((m=re.exec(txt))){const k=m[0].replace(/\D/g,'');
+    if(k.length===44&&['55','65','57','67'].includes(k.slice(20,22))&&+k[43]===dvChave(k.slice(0,43)))return k}
+  const so=txt.replace(/[^\d]/g,' ');const re2=/\d{44}/g;
+  while((m=re2.exec(so))){const k=m[0];if(+k[43]===dvChave(k.slice(0,43)))return k}
+  return null}
+function lerPagina(txt){
+  const k=acharChave(txt);
+  if(k)return{chave:k,numero:String(+k.slice(25,34)),serie:String(+k.slice(22,25)),cnpj:k.slice(6,20)};
+  const n=acharNumero(txt);
+  if(n){const s=txt.match(/S[ÉE]R[I1l]E[:\s.]*([0-9OoIl]{1,3})/i);
+    return{chave:'NUM-'+n,numero:n,serie:s?String(+fixDig(s[1])||''):'',cnpj:'',soNumero:true}}
+  return null}
+function fixDig(s){return s.replace(/[Oo]/g,'0').replace(/[Il|\]\[!]/g,'1').replace(/\D/g,'')}
+function acharNumeros(txt){/* "Nº 000.017.683", "N. 000017683", "N. 00001 7683" */
+  const re=/(?:^|[^A-Za-z])N\s*[º°o.,:\-]*\s*([0-9OoIl|\]\[.](?:[0-9OoIl|\]\[.]| (?=[0-9OoIl]))+)/g;let m;const out=[];
+  while((m=re.exec(txt))){const d=fixDig(m[1]);if(d.length>=4&&d.length<=9&&String(+d).length>=3&&!out.includes(String(+d)))out.push(String(+d))}
+  return out}
+function acharNumero(txt){return acharNumeros(txt)[0]||null}
+function chaveOCR(txt){/* tolera erros de separação do OCR: varre janelas de 44 dígitos validando DV */
+  const ufs=['11','12','13','14','15','16','17','21','22','23','24','25','26','27','28','29','31','32','33','35','41','42','43','50','51','52','53'];
+  for(const linha of txt.split(/\n/).concat([txt])){
+    const d=linha.split(/\s+/).map(t=>/\d/.test(t)&&t.replace(/[^0-9OoIl|]/g,'').length>=t.length-1?fixDig(t):' ').join('').replace(/\s/g,'');
+    for(let i=0;i+44<=d.length;i++){const k=d.slice(i,i+44);
+      if(ufs.includes(k.slice(0,2))&&['55','65','57','67'].includes(k.slice(20,22))&&+k[43]===dvChave(k.slice(0,43)))return k}}
+  return null}
+function lerOCR(txt){
+  const k=acharChave(txt)||chaveOCR(txt),ns=acharNumeros(txt);
+  if(k){const r={chave:k,numero:String(+k.slice(25,34)),serie:String(+k.slice(22,25)),cnpj:k.slice(6,20),ocr:'chave'};
+    if(ns.length&&!ns.includes(r.numero))r.alerta='OCR leu Nº '+ns[0]+' no cabeçalho, chave indica '+r.numero;return r}
+  const r=lerPagina(txt);if(r){r.ocr='numero';return r}
+  return null}
+function agrupar(paginas){/* paginas: [{src,idx,info}] em ordem */
+  const grupos=[],porChave=new Map();let atual=null;
+  for(const p of paginas){
+    if(p.info){let g=porChave.get(p.info.chave);
+      if(!g){g={...p.info,pags:[],avisos:[]};porChave.set(p.info.chave,g);grupos.push(g)}
+      else if(g!==atual)g.avisos.push('nota repetida no PDF — páginas juntadas');
+      if(p.info.ocr==='numero'&&!g.avisos.includes('OCR sem chave — conferir número'))g.avisos.push('OCR sem chave — conferir número');
+      if(p.info.alerta&&!g.avisos.includes(p.info.alerta))g.avisos.push(p.info.alerta);
+      if(p.info.ocr==='chave')g.ocrOk=true;
+      g.pags.push(p);atual=g}
+    else if(atual){atual.pags.push(p);if(!atual.avisos.includes('página sem chave anexada'))atual.avisos.push('página sem chave anexada')}
+    else{atual={chave:'SEM-'+grupos.length,numero:'',serie:'',cnpj:'',pags:[p],avisos:['número não identificado']};grupos.push(atual)}
+  }
+  return grupos}
+function montarNome(pat,g,seq){
+  const n=g.numero||'SEM_NUMERO_'+seq;
+  const nome=pat.replace(/\{numero9\}/g,g.numero?g.numero.padStart(9,'0'):n).replace(/\{numero\}/g,n)
+    .replace(/\{serie\}/g,g.serie||'').replace(/\{cnpj\}/g,g.cnpj||'').replace(/\{seq\}/g,String(seq))
+    .replace(/[\\/:*?"<>|]+/g,'-').trim()||n;
+  return nome.replace(/\.pdf$/i,'')}
+/*CORE-END*/
+{
+const $=id=>document.getElementById(id);
+const st={docs:[],grupos:[],paginas:0};
+let downloads=null;
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{downloads=d}).catch(()=>{})}
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const drop=$('drop'),file=$('file');
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',ev=>carregar([...ev.dataTransfer.files]));
+drop.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();file.click()}});
+file.addEventListener('change',()=>{carregar([...file.files]);file.value=''});
+$('mode').addEventListener('change',()=>{$('everyL').hidden=$('mode').value!=='fixo';reprocessar()});
+$('every').addEventListener('input',reprocessar);
+$('pat').addEventListener('input',()=>{st.grupos.forEach((g,i)=>g.nome=montarNome($('pat').value,g,i+1));render()});
+$('clear').addEventListener('click',()=>{st.docs=[];st.grupos=[];st.paginas=0;msg('');render()});
+$('zip').addEventListener('click',baixarZip);
+
+function msg(t){$('msg').textContent=t}
+function prog(f){const p=$('prog');p.style.display=f==null?'none':'block';p.firstElementChild.style.width=((f||0)*100)+'%'}
+
+async function carregar(files){
+  const pdfs=files.filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
+  if(!pdfs.length){msg('Nenhum PDF no que foi solto.');return}
+  if(!window.pdfjsLib||!window.PDFLib){msg('As bibliotecas de PDF não carregaram. Verifique a internet e recarregue a página.');return}
+  try{
+    for(const f of pdfs){
+      msg('Lendo '+f.name+'…');prog(0);
+      const bytes=new Uint8Array(await f.arrayBuffer());
+      const pdf=await pdfjsLib.getDocument({data:bytes.slice(0)}).promise;
+      const textos=[],infos=[],falta=[];
+      for(let i=1;i<=pdf.numPages;i++){
+        const pg=await pdf.getPage(i);const tc=await pg.getTextContent();
+        const t=tc.items.map(t=>t.str).join(' ');textos.push(t);const inf=lerPagina(t);infos.push(inf);
+        if(!inf)falta.push(i);prog(i/pdf.numPages)}
+      if(falta.length&&$('ocr').checked){
+        const w=await ocrWorker();
+        for(let j=0;j<falta.length;j++){const i=falta[j];
+          msg(f.name+': lendo imagem da página '+i+' (OCR) — '+(j+1)+' de '+falta.length);prog(j/falta.length);
+          const pg=await pdf.getPage(i);const vp0=pg.getViewport({scale:1});
+          const sc=Math.min(4,2200/Math.max(vp0.width,vp0.height*.72,1));const vp=pg.getViewport({scale:sc});
+          const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+          await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+          let inf=null,txt='';const ordem=[ultimaRot,...[0,180,90,270].filter(x=>x!==ultimaRot)];
+          for(const rot of ordem){
+            if(rot!==ordem[0])msg(f.name+': página '+i+' — tentando girada '+rot+'° (OCR)');
+            const r=await w.recognize(topoGirado(cv,rot));txt=r.data.text;inf=lerOCR(txt);
+            if(inf){inf.rot=rot;ultimaRot=rot;break}}
+          cv.width=cv.height=0;
+          infos[i-1]=inf;textos[i-1]=txt}
+        prog(1)}
+      st.docs.push({nome:f.name,bytes,textos,infos,ocr:falta.length&&$('ocr').checked?falta.length:0});
+    }
+    reprocessar();
+    const naoId=st.grupos.filter(g=>!g.numero).length;
+    msg(naoId?naoId+' grupo(s) sem número identificado. Ajuste o nome na tabela ou use "A cada N páginas".':'Pronto. Confira os nomes e baixe.');
+  }catch(e){msg('Não consegui ler o PDF: '+(e&&e.message||e))}
+  prog(null)}
+
+let tessW=null,ultimaRot=0;
+function topoGirado(cv,rot){/* gira a página (horário) e devolve os 35% de cima, onde fica o cabeçalho do DANFE */
+  const W=rot%180?cv.height:cv.width,H=rot%180?cv.width:cv.height;
+  const t=document.createElement('canvas');t.width=W;t.height=Math.ceil(H*.35);const c=t.getContext('2d');
+  c.fillStyle='#fff';c.fillRect(0,0,t.width,t.height);c.translate(W/2,H/2);c.rotate(rot*Math.PI/180);c.drawImage(cv,-cv.width/2,-cv.height/2);
+  return t}
+function carregarScript(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>err(new Error('falha ao carregar '+src));document.head.appendChild(s)})}
+async function ocrWorker(){
+  if(tessW)return tessW;
+  msg('Preparando leitura de imagem (OCR) — só na primeira vez, alguns segundos…');
+  const local=location.protocol==='file:';
+  const base=new URL('tess/',location.href).href;
+  if(!window.Tesseract){try{if(local)throw 0;await carregarScript(base+'tesseract.min.js');window.__tessLocal=true}catch(_){await carregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js')}}
+  if(local||!window.__tessLocal){
+    tessW=await Tesseract.createWorker('por',1,{
+      workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+      corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+      langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int'});
+    return tessW}
+  if(!window.__POR_B64)await carregarScript(base+'lang/por.js');
+  const bin=atob(window.__POR_B64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  tessW=await Tesseract.createWorker([{code:'por',data:u8}],1,{workerPath:base+'worker.min.js',corePath:base+'core',cacheMethod:'none'});
+  return tessW}
+
+function reprocessar(){
+  const pags=[];st.paginas=0;
+  const fixo=$('mode').value==='fixo',n=Math.max(1,+$('every').value||1);
+  st.docs.forEach((d,di)=>d.textos.forEach((t,i)=>{st.paginas++;pags.push({src:di,idx:i,info:d.infos[i]})}));
+  if(fixo){
+    st.grupos=[];for(let i=0;i<pags.length;i+=n){const bloco=pags.slice(i,i+n);const info=bloco.map(p=>p.info).find(Boolean);
+      st.grupos.push({...(info||{numero:'',serie:'',cnpj:''}),chave:'F'+i,pags:bloco,avisos:info?[]:['número não identificado']})}
+  }else st.grupos=agrupar(pags);
+  st.grupos.forEach((g,i)=>g.nome=montarNome($('pat').value,g,i+1));
+  render()}
+
+function nomesUnicos(){const usados=new Map();return st.grupos.map(g=>{let b=g.nome||'nota',k=b.toLowerCase(),c=usados.get(k)||0;usados.set(k,c+1);return c?b+'_'+(c+1):b})}
+
+function faixa(g){const multi=st.docs.length>1;const out=[];let ini=null,ant=null;
+  const lab=p=>(multi?'A'+(p.src+1)+':':'')+(p.idx+1);
+  g.pags.forEach(p=>{if(ant&&p.src===ant.src&&p.idx===ant.idx+1){ant=p}else{if(ini)out.push(ini===ant?lab(ini):lab(ini)+'–'+(ant.idx+1));ini=ant=p}});
+  if(ini)out.push(ini===ant?lab(ini):lab(ini)+'–'+(ant.idx+1));return out.join(', ')}
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(){
+  const gs=st.grupos,warn=gs.filter(g=>g.avisos.length).length;
+  $('kN').textContent=gs.length;$('kP').textContent=st.paginas;$('kW').textContent=warn;
+  $('zip').disabled=$('clear').disabled=!gs.length;$('empty').hidden=!!gs.length;
+  $('rows').innerHTML=gs.map((g,i)=>`<tr>
+    <td class="n">${i+1}</td><td class="n">${esc(g.numero||'—')}</td><td class="n">${esc(g.serie||'—')}</td>
+    <td class="n">${esc(faixa(g))}</td>
+    <td>${g.avisos.length?g.avisos.map(a=>`<span class="tag w">${esc(a)}</span>`).join(' '):`<span class="tag ok">${g.ocrOk?'ok · OCR confirmado pela chave':'ok'}</span>`}</td>
+    <td><input type="text" data-i="${i}" value="${esc(g.nome)}" aria-label="Nome do arquivo da nota ${i+1}" spellcheck="false"></td>
+    <td><button class="dl" data-d="${i}">Baixar</button></td></tr>`).join('')}
+$('rows').addEventListener('input',e=>{const i=e.target.dataset.i;if(i!=null)st.grupos[+i].nome=e.target.value.replace(/[\\/:*?"<>|]+/g,'-')});
+$('rows').addEventListener('click',async e=>{const i=e.target.dataset.d;if(i==null)return;
+  try{const b=await gerarPdf(st.grupos[+i]);await salvar(nomesUnicos()[+i]+'.pdf',b,'application/pdf')}catch(err){msg('Falhou: '+(err&&err.message||err))}});
+
+async function docLib(src){const d=st.docs[src];/* cada arquivo guarda o próprio PDF: nada vaza de um carregamento anterior */
+  if(!d.lib)d.lib=await PDFLib.PDFDocument.load(d.bytes,{ignoreEncryption:true});return d.lib}
+async function gerarPdf(g){
+  const out=await PDFLib.PDFDocument.create();
+  const rotG=(g.pags.find(p=>p.info&&p.info.rot)||{info:{}}).info.rot||0;
+  for(const p of g.pags){const d=await docLib(p.src);
+    if(p.idx>=d.getPageCount())throw new Error('página '+(p.idx+1)+' de '+st.docs[p.src].nome+' não pôde ser copiada (o PDF tem '+d.getPageCount()+' páginas legíveis)');
+    const [cp]=await out.copyPages(d,[p.idx]);
+    const rot=(p.info&&p.info.rot!=null)?p.info.rot:rotG;if(rot&&$('girar').checked)cp.setRotation(PDFLib.degrees((cp.getRotation().angle+rot)%360));out.addPage(cp)}
+  return await out.save()}
+
+async function baixarZip(){
+  const btn=$('zip');btn.disabled=true;prog(0);
+  try{const zip=new JSZip(),nomes=nomesUnicos();
+    for(let i=0;i<st.grupos.length;i++){zip.file(nomes[i]+'.pdf',await gerarPdf(st.grupos[i]));prog((i+1)/st.grupos.length);msg('Gerando '+(i+1)+' de '+st.grupos.length+'…')}
+    const blob=await zip.generateAsync({type:'blob'});
+    const base=(st.docs[0]?.nome||'notas').replace(/\.pdf$/i,'');
+    await salvar(base+'_separadas.zip',blob,'application/zip');
+    msg(st.grupos.length+' notas geradas.')}
+  catch(e){msg(e&&e.code==='declined'?'Download cancelado.':'Falhou: '+(e&&e.message||e))}
+  prog(null);btn.disabled=false}
+
+async function salvar(nome,dados,tipo){
+  if(downloads){await downloads.save({filename:nome,data:dados instanceof Blob?dados:new Blob([dados],{type:tipo})});return}
+  const url=URL.createObjectURL(dados instanceof Blob?dados:new Blob([dados],{type:tipo}));
+  const a=document.createElement('a');a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000)}
+render();
+}
+</script>
+</body>
+</html>
